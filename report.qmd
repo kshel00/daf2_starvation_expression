@@ -1,0 +1,267 @@
+---
+title: "Effects of Early-Life Starvation on Gene Expression Responses to daf-2 Knockdown"
+author: "Kristen Sheldon"
+format: html
+
+execute:
+  echo: false
+  warning: false
+---
+<style>
+caption, .table-caption, .quarto-float-caption {
+  text-align: left !important;
+}
+</style>
+
+```{r}
+library(tidyverse)
+
+expression_data <- read_csv("data/GSE178170_RNAseq_1_CPMs_forGEO.csv",
+                            show_col_types = FALSE)
+
+fold_change_data <- read_csv("results/full/fold_change_comparison.csv",
+                             show_col_types = FALSE)
+
+top_genes <- read_csv("results/full/top_genes.csv",
+                      show_col_types = FALSE)
+
+n_genes <- nrow(expression_data)
+n_samples <- ncol(expression_data) - 1
+n_genes_analyzed <- nrow(fold_change_data)
+n_top_genes <- nrow(top_genes)
+```
+
+# Introduction
+Using a publicly available RNA-seq dataset obtained from the
+NCBI Gene Expression Omnibus (GEO accession
+[GSE178170](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE178170)),
+this analysis explores variation in adult gene expression in
+*Caenorhabditis elegans* across `r n_samples` RNA-seq samples,
+representing two early-life starvation conditions and two RNAi
+treatments. The dataset contains counts per million (CPM) for
+`r format(n_genes, big.mark = ",")` genes, of which
+`r format(n_genes_analyzed, big.mark = ",")` were retained
+for analysis.
+
+Specifically, this project focuses on comparing gene expression
+responses to *daf-2* knockdown between control and previously
+starved worms, as well as identifying the `r n_top_genes` genes
+that exhibited the largest absolute differences in log₂ fold
+change between the two starvation conditions.
+
+## Background
+
+Environmental stress experienced during early development can have lasting effects on an organism's physiology and gene expression, even after the stress has been removed. *Caenorhabditis elegans* is a useful model for studying these effects because of its ability to arrest development in the first larval stage (L1) in the absence of food and resume development upon feeding.
+
+One pathway involved in regulating the response to nutrient availability in *C. elegans* is the insulin/insulin-like growth factor signaling (IIS) pathway. The gene *daf-2* encodes an insulin/IGF receptor that regulates downstream processes involved in development and stress responses.
+
+Previous work by Jordan et al. (2023) demonstrated that early-life starvation leads to changes in adult gene expression and that reducing IIS during larval development can suppress many of these changes. Given the role of IIS in mediating the response to starvation, I was interested in exploring whether the effects of daf-2 knockdown on adult gene expression differ depending on early-life starvation history.
+
+## Research Question
+
+How does *daf-2* knockdown during larval development influence
+gene expression in adult *C. elegans*, and does this effect
+differ depending on whether the worms experienced early-life
+starvation?
+
+# Results
+
+## Gene expression responses to *daf-2* knockdown
+
+To examine the effects of *daf-2* knockdown on adult gene
+expression, mean CPM values were calculated across the three
+biological replicates within each experimental condition.
+Genes with a mean CPM of zero in any experimental condition
+were excluded, leaving
+`r format(n_genes_analyzed, big.mark = ",")` genes for analysis.
+
+For each gene, the log₂ fold change in expression in response
+to *daf-2* knockdown was calculated independently for control
+(D1) and previously starved (D8) worms:
+
+$$
+\log_2 \mathrm{FC} =
+\log_2 \left(
+\frac{\overline{\mathrm{CPM}}_{\mathrm{daf2}}}
+{\overline{\mathrm{CPM}}_{\mathrm{null}}}
+\right)
+$$ {#eq-log2fc}
+
+Positive log₂ fold changes indicate higher gene expression
+in response to *daf-2* knockdown, whereas negative log₂ fold
+changes indicate lower gene expression.
+
+To examine whether gene expression responses to *daf-2*
+knockdown differed depending on early-life starvation history,
+log₂ fold changes were compared between the two starvation
+conditions (@fig-fold-change-scatter).
+
+```{r}
+#| label: fig-fold-change-scatter
+#| fig-cap: "Comparison of gene expression responses to daf-2 knockdown between previously starved (x axis) and control (y axis) worms. Each point represents an individual gene. The diagonal dashed line represents equal log₂ fold changes between the two starvation conditions."
+#| out-width: "100%"
+
+knitr::include_graphics("results/full/fold_change_scatter.svg")
+```
+
+Genes that fall along the diagonal dashed line in
+@fig-fold-change-scatter exhibit similar expression responses
+to *daf-2* knockdown regardless of early-life starvation history.
+Genes that deviate from this line exhibit different expression
+responses between the two starvation conditions. Genes located in opposite-sign quadrants exhibit a reversal in their expression response to *daf-2* knockdown between control and previously starved worms.
+
+As shown in @fig-fold-change-scatter, most genes cluster near
+the origin, suggesting relatively small changes in gene
+expression in response to *daf-2* knockdown under both conditions. 
+An overall positive relationship log₂ fold changes in the control and starved groups suggests that many genes respond similarly to *daf-2* knockdown regardless of
+early-life starvation history.
+
+However, several genes deviate from the diagonal dashed line,
+including genes that exhibit increased expression in one
+starvation condition and decreased expression in the other.
+This may suggest that early-life starvation history may influence
+the expression response of certain genes to *daf-2* knockdown.
+
+## Distribution of gene expression responses across starvation conditions
+
+To further explore how early-life starvation influences gene
+expression responses to *daf-2* knockdown, the distributions
+of log₂ fold changes were compared between unstarved (control) and starved worms (@fig-fold-change-boxplot).
+
+```{r}
+#| label: fig-fold-change-boxplot
+#| fig-cap: "Distribution of log₂ fold changes in gene expression in response to daf-2 knockdown in control (D1) and previously starved (D8) worms."
+#| out-width: "80%"
+
+knitr::include_graphics("results/full/fold_change_boxplot.svg")
+```
+
+Summary statistics were calculated to compare the center
+and spread of the log₂ fold change distributions between
+the two conditions (@tbl-fold-change-summary).
+
+```{r}
+#| label: tbl-fold-change-summary
+#| tbl-cap: "Summary statistics for log₂ fold changes in gene expression in response to daf-2 knockdown where SD = standard deviation; IQR = interquartile range."
+
+fold_change_summary <- read_csv(
+  "results/full/fold_change_summary.csv",
+  show_col_types = FALSE
+)
+
+fold_change_summary |>
+  mutate(starvation = recode(starvation,
+                             "D1" = "Control (D1)",
+                             "D8" = "Starved (D8)")) |>
+  knitr::kable(
+    digits = 3,
+    col.names = c("Condition", "Number of genes",
+                  "Mean", "Median", "SD", "IQR")
+  )
+```
+
+As shown in @fig-fold-change-boxplot, the distributions of
+log₂ fold changes in both starvation conditions are centered
+near zero. However, previously starved worms exhibit a wider
+distribution of log₂ fold changes compared to control worms.
+
+This observation is supported by @tbl-fold-change-summary: the standard deviation is greater in previously starved worms
+(`r round(fold_change_summary$sd_log2FC[2], 3)`)
+than in control worms
+(`r round(fold_change_summary$sd_log2FC[1], 3)`).
+Additionally, the interquartile range of the starved condition
+(`r round(fold_change_summary$IQR_log2FC[2], 3)`)
+is more than twice that of the control condition
+(`r round(fold_change_summary$IQR_log2FC[1], 3)`).
+
+Together, these observations suggest that early-life
+starvation may contribute to greater variability in gene
+expression responses to *daf-2* knockdown.
+
+## Genes exhibiting the largest differences in expression responses
+
+To identify genes whose expression responses to *daf-2*
+knockdown differed most between the two starvation conditions,
+the difference in log₂ fold change between D8 and D1 was
+calculated for each gene:
+
+$$
+\Delta \log_2 \mathrm{FC} =
+\log_2 \mathrm{FC}_{\mathrm{D8}} -
+\log_2 \mathrm{FC}_{\mathrm{D1}}
+$$ {#eq-delta-log2fc}
+
+Genes were then ranked by the absolute value of this difference
+to identify the `r n_top_genes` genes whose expression responses
+to *daf-2* knockdown differed most between control and previously
+starved worms (@tbl-top-genes).
+
+```{r}
+#| label: tbl-top-genes
+#| tbl-cap: "The 20 genes exhibiting the largest absolute differences in log₂ fold change in response to daf-2 knockdown between control and previously starved worms."
+
+top_genes |>
+  knitr::kable(
+    format = "html",
+    escape = FALSE,
+    digits = 3,
+    col.names = c("Gene", "Control<br>log<sub>2</sub>FC",
+              "Starved<br>log<sub>2</sub>FC",
+              "Difference", "Absolute<br>Difference")
+  )
+```
+
+```{r}
+n_negative <- sum(top_genes$delta_log2FC < 0)
+
+n_reversed <- sum(top_genes$D1 * top_genes$D8 < 0)
+```
+
+Interestingly, all `r n_negative` of the top `r n_top_genes`
+genes exhibited a negative difference in log₂ fold change,
+indicating that their log₂ fold changes in response to
+*daf-2* knockdown were lower in previously starved worms
+than in control worms.
+
+Additionally, `r n_reversed` of these genes exhibited
+opposite expression responses between the two starvation
+conditions, with increased expression in control worms
+and decreased expression in previously starved worms.
+
+These observations suggest that early-life starvation may not only influence the extent of gene expression responses to *daf-2* knockdown, but may also influence whether certain genes are upregulated or downregulated in response to knockdown.
+
+# Methods
+
+Processed RNA-seq data were downloaded from NCBI GEO
+(GSE178170) using a Bash script. Data wrangling and analysis
+were performed in R using tidyverse. The dataset was converted
+from wide to long format and examined for missing values,
+duplicate gene identifiers, and zero CPM values.
+
+Mean CPM values were calculated across biological replicates
+within each experimental condition. Genes with a mean CPM
+of zero in any condition were excluded. Log₂ fold changes
+and differences between starvation conditions were calculated
+using @eq-log2fc and @eq-delta-log2fc, respectively.
+Visualizations were generated using ggplot2, and summary
+statistics and gene specific results were exported as CSV files.
+
+To ensure reproducibility, software dependencies
+were managed using Conda. The analysis was initially tested
+on a subset of 100 genes before being applied to the full
+dataset. The workflow was validated on both macOS and Talapas (using an interactive session), also including successful execution as a SLURM batch job. All scripts, documentation, and analysis outputs are available
+in the [GitHub repository](https://github.com/kshel00/daf2_starvation_expression).
+
+# References
+
+Jordan, J. M., Webster, A. K., Chen, J., Chitrakar, R.,
+& Baugh, L. R. (2023). Early-life starvation alters lipid
+metabolism in adults to cause developmental pathology in
+*Caenorhabditis elegans*. *Genetics*, 223(2), iyac172.
+[https://doi.org/10.1093/genetics/iyac172](https://doi.org/10.1093/genetics/iyac172)
+
+Jordan, J. M., Webster, A. K., Chitrakar, R., & Baugh, L. R.
+(2022). *mRNA-seq analysis of early adult C. elegans following
+extended L1 arrest with reduced insulin/insulin-like signaling*
+[Dataset]. NCBI Gene Expression Omnibus.
+[GEO accession GSE178170](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE178170)
