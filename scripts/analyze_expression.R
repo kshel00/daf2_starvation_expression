@@ -203,3 +203,68 @@ ggsave(
     width = 7,
     height = 7
 )
+
+# Compare distributions of log2 fold changes between starvation conditions
+box_plot <- ggplot(fold_changes, aes(x = starvation, y = log2FC, fill = starvation)) +
+    geom_boxplot() +
+    geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+    scale_x_discrete(labels = c("D1" = "Control (D1)", "D8" = "Starved (D8)")) +
+    labs(
+        title = "Distribution of gene expression responses to daf-2 knockdown",
+        x = "Starvation condition",
+        y = "Log2 fold change"
+    ) +
+    theme_classic() +
+    theme(
+        plot.title = element_text(hjust = 0.5),
+        legend.position = "none"
+    )
+
+# Save boxplot
+ggsave(
+    file.path(output_dir, "fold_change_boxplot.svg"),
+    plot = box_plot,
+    width = 7,
+    height = 6
+)
+
+# Calculate summary stats for each starvation condition
+fold_change_summary <- fold_changes |>
+    group_by(starvation) |>
+    summarize(
+        n_genes = n(),
+        mean_log2FC = mean(log2FC),
+        median_log2FC = median(log2FC),
+        sd_log2FC = sd(log2FC),
+        IQR_log2FC = IQR(log2FC),
+        .groups = "drop"
+    )
+
+# Display summary stats
+print(fold_change_summary)
+
+# Identify genes with the largest differences in response to daf-2 knockdown between starvation conditions
+top_genes <- fold_change_comparison |>
+    arrange(desc(abs_delta_log2FC)) |>
+    head(20)
+
+# Display top 20 genes
+print(top_genes, n = 20)
+
+# Save gene-level fold changes
+write_csv(
+    fold_change_comparison,
+    file.path(output_dir, "fold_change_comparison.csv")
+)
+
+# Save summary stats
+write_csv(
+    fold_change_summary,
+    file.path(output_dir, "fold_change_summary.csv")
+)
+
+# Save top 20 genes with largest differences
+write_csv(
+    top_genes,
+    file.path(output_dir, "top_genes.csv")
+)
