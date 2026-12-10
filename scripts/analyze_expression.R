@@ -6,6 +6,12 @@
 # Load libraries
 library(tidyverse)
 
+# Read command-line arguments
+args <- commandArgs(trailingOnly = TRUE)
+
+# Enable test mode if needed
+test_mode <- "test" %in% args
+
 # Import processed RNA-seq data
 expression_data <- read_csv("data/GSE178170_RNAseq_1_CPMs_forGEO.csv")
 
@@ -54,19 +60,28 @@ expression_long |>
 # Check for duplicate gene IDs in original dataset
 sum(duplicated(expression_data$gene))
 
-# Select first 100 genes for pipeline development
-test_genes <- head(expression_data$gene, 100)
+# Select dataset for analysis
+if (test_mode) {
+    # Use first 100 genes for pipeline testing
+    test_genes <- head(expression_data$gene, 100)
 
-# Create test dataset
-expression_test <- expression_long |>
-    filter(gene %in% test_genes)
+    expression_analysis <- expression_long |>
+        filter(gene %in% test_genes)
 
-# Display test dataset
-head(expression_test)
-dim(expression_test)
+    message("Running in test mode: 100 genes")
+} else {
+    # Use full dataset
+    expression_analysis <- expression_long
+
+    message("Running in full analysis mode")
+}
+
+# Inspect selected dataset
+head(expression_analysis)
+dim(expression_analysis)
 
 # Calculate mean CPM across biological replicates
-mean_expression <- expression_test |>
+mean_expression <- expression_analysis |>
     group_by(gene, starvation, treatment) |>
     summarize(
         mean_CPM = mean(CPM),
@@ -85,8 +100,22 @@ mean_expression |>
         max_mean_CPM = max(mean_CPM)
     )
 
+# Identify genes with zero mean expression in any condition
+zero_genes <- mean_expression |>
+    filter(mean_CPM == 0)
+
+# Inspect genes with zero mean expression
+print(zero_genes)
+
+# Exclude genes with zero mean expression from fold-change analysis
+mean_expression_filtered <- mean_expression |>
+    filter(!gene %in% zero_genes$gene)
+
+# Inspect filtered dataset
+dim(mean_expression_filtered)
+
 # Reshape mean expression data for fold-change
-expression_wide <- mean_expression |>
+expression_wide <- mean_expression_filtered |>
     pivot_wider(
         names_from = treatment,
         values_from = mean_CPM
@@ -129,12 +158,19 @@ fold_change_comparison <- fold_change_comparison |>
 head(fold_change_comparison)
 dim(fold_change_comparison)
 
-# Create results directory if it does not exist
-dir.create("results", showWarnings = FALSE)
+# Set output directory based on test vs. full mode
+if (test_mode) {
+    output_dir <- "results/test"
+} else {
+    output_dir <- "results/full"
+}
+
+# Create output directory if it does not exist
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
 # Plot fold changes between starvation conditions
 
-# Determine shared axis limits (so the graph doesn't look so weird)
+# Determine shared axis limits (so the graph looks symmetrical)
 axis_limit <- ceiling(max(abs(c(
     fold_change_comparison$D1,
     fold_change_comparison$D8
@@ -162,7 +198,7 @@ scatter_plot <- ggplot(fold_change_comparison, aes(x = D8, y = D1)) +
 
 # Save scatterplot
 ggsave(
-    "results/fold_change_scatter.svg",
+    file.path(output_dir, "fold_change_scatter.svg"),
     plot = scatter_plot,
     width = 7,
     height = 7
