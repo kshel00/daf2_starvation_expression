@@ -1,9 +1,6 @@
 # Downloaded data
 data/
 
-# Generated results
-results/
-
 # R session files
 .Rhistory
 .RData
